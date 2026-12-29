@@ -1,0 +1,17 @@
+# Local configuration and database files
+.env
+.env.*
+!.env.example
+*.mv.db
+*.trace.db
+*.log
+
+# Build outputs
+target/
+node_modules/
+dist/
+coverage/
+.DS_Store
+.idea/
+*.iml
+.vscode/
