@@ -16,6 +16,22 @@ jobs:
           java-version: '17'
       - run: mvn --batch-mode --no-transfer-progress verify
         working-directory: backend
+      - name: Run the same integration tests against a disposable MySQL 8.4 database
+        working-directory: backend
+        run: |
+          export DB_USER=parkline_test DB_PASSWORD="$(openssl rand -hex 18)"
+          export DB_URL="jdbc:mysql://127.0.0.1:3307/parkline?allowPublicKeyRetrieval=true"
+          export MYSQL_PASSWORD="$DB_PASSWORD"
+          docker run --name parkline-db -d -p 127.0.0.1:3307:3306 \
+            -e MYSQL_DATABASE=parkline -e MYSQL_USER="$DB_USER" -e MYSQL_PASSWORD \
+            -e MYSQL_RANDOM_ROOT_PASSWORD=yes mysql:8.4
+          trap 'docker rm -f parkline-db' EXIT
+          for attempt in {1..60}; do
+            if docker exec -e MYSQL_PWD="$DB_PASSWORD" parkline-db mysql \
+              -h127.0.0.1 -u"$DB_USER" parkline -e 'SELECT 1' 2>/dev/null; then break; fi
+            sleep 2
+          done
+          mvn --batch-mode --no-transfer-progress -Dspring.profiles.active=mysql test
   frontend:
     runs-on: ubuntu-latest
     timeout-minutes: 6
@@ -27,7 +43,6 @@ jobs:
         with:
           node-version: '22'
       - name: Run component tests and build React
-        if: hashFiles('frontend/package.json') != ''
         working-directory: frontend
         run: |
           npm install --no-audit --no-fund
